@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MBTI 测试（88 题）</title>
+    <!-- 引入 TailwindCSS CDN 版本用于快速样式 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 React 和 ReactDOM 的 UMD 版本 -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- 引入 dayjs 用于日期处理（可选） -->
+    <script src="https://unpkg.com/dayjs@1/dayjs.min.js"></script>
+  </head>
+  <body class="bg-slate-50 min-h-screen text-slate-800">
+    <div id="root"></div>
+    <script>
+      // 代码采用 React 18，使用函数组件。
+      const { useState, useEffect, useMemo, useRef } = React;
+
+      // 量表刻度
+      const SCALE = [
+        { label: "强烈不同意", value: -3 },
+        { label: "不同意", value: -2 },
+        { label: "略不同意", value: -1 },
+        { label: "中立", value: 0 },
+        { label: "略同意", value: 1 },
+        { label: "同意", value: 2 },
+        { label: "强烈同意", value: 3 },
+      ];
+
+      // 维度元数据
+      const AXIS_META = {
+        EI: { left: "E", right: "I", title: "精力来源 (E/I)" },
+        SN: { left: "S", right: "N", title: "信息获取 (S/N)" },
+        TF: { left: "T", right: "F", title: "决策方式 (T/F)" },
+        JP: { left: "J", right: "P", title: "生活方式 (J/P)" },
+      };
+
+      // 类型简介
+      const TYPE_BLURBS = {
+        ISTJ: "务实、可靠、重视秩序与责任，擅长管理与执行。",
+        ISFJ: "体贴细致、温和稳重，关注他人需求与长期稳定。",
+        INFJ: "洞察深刻、富有理想，擅长系统性地帮助他人成长。",
+        INTJ: "独立理性、规划导向，善于从宏观设计策略与路径。",
+        ISTP: "冷静专注、动手能力强，喜欢探索事物运作原理。",
+        ISFP: "温柔敏锐、审美出众，重视真实体验与个人价值。",
+        INFP: "理想主义、真诚共情，以价值与意义为内在驱动。",
+        INTP: "好奇分析、逻辑缜密，乐于构建理论与理解系统。",
+        ESTP: "敏捷务实、敢于行动，擅长在变化中抓住机会。",
+        ESFP: "热情乐观、社交魅力强，享受活力与当下体验。",
+        ENFP: "创意十足、启发他人，擅长连接点子与人心。",
+        ENTP: "辩思敏捷、点子制造机，喜欢挑战假设与重构框架。",
+        ESTJ: "果断组织、效率导向，擅长制定流程与推动执行。",
+        ESFJ: "体恤周到、协调人际，重视共识与团队氛围。",
+        ENFJ: "富感染力、善于引导，关注群体成长与愿景。",
+        ENTJ: "战略清晰、号召力强，目标驱动与资源整合能手。",
+      };
+
+      /**
+       * 构建 88 题。每个维度 22 题（11 对正反向陈述）。
+       */
+      function buildQuestions88() {
+        let id = 1;
+        const out = [];
+        const pairs = {
+          EI: [
+            ["与人相处能让我迅速充满能量", "独处能让我迅速恢复能量"],
+            ["我常主动与陌生人开启对话", "我更倾向先观察，再决定是否加入谈话"],
+            ["群体脑暴会激发我的想法", "独自深思能让我更清晰"],
+            ["热闹的活动让我兴奋", "安静的小圈子更让我舒服"],
+            ["我不介意成为众人关注的焦点", "我更倾向避免成为焦点"],
+            ["我会边说边理清思路", "我更喜欢想清楚再表达"],
+            ["我喜欢结识新朋友", "我更偏好与少数熟悉的人深入交流"],
+            ["开放式办公更让我有活力", "相对私密的空间更适合我"],
+            ["周末我更愿意安排社交活动", "周末我更愿意在家独处充电"],
+            ["冲突时我倾向当面沟通解决", "冲突时我更愿意先沉淀后再沟通"],
+            ["我愿意立刻把想法说出来", "我更愿意打磨成熟后再分享"],
+          ],
+          SN: [
+            ["做决定时我优先依赖可观察到的事实与细节", "做决定时我优先考虑整体趋势与可能性"],
+            ["我更信赖以往的经验与证据", "我乐于探索新颖的设想与突破"],
+            ["循序渐进、踏实推进让我安心", "我容易先看到全局愿景再倒推路径"],
+            ["我关注方案是否立刻可用", "我关注方案的长远潜力与想象空间"],
+            ["我更容易记住细节", "我更容易记住主旨与主题"],
+            ["我偏好成熟可靠的方法", "我愿意尝试尚在成型的新框架"],
+            ["我更聚焦当下的现实", "我经常思考未来的多种场景"],
+            ["我喜欢通过具体例子理解问题", "我喜欢通过类比或隐喻理解问题"],
+            ["我偏好可度量的指标", "我偏好概念模型与抽象关系"],
+            ["我更喜欢上手演示", "我更喜欢概念讲解"],
+            ["我希望说明清晰、步骤明确", "我希望保留解释空间与自由发挥"],
+          ],
+          TF: [
+            ["做选择时我优先考虑逻辑一致与客观原则", "做选择时我优先考虑情感影响与人际和谐"],
+            ["我追求客观的公平", "我重视体谅每个人的处境"],
+            ["我直率地指出问题", "我会斟酌措辞以照顾他人感受"],
+            ["我用利弊分析来做决定", "我用价值观与感受来做决定"],
+            ["理性辩论会让我更有精神", "激烈辩论会让我感到消耗"],
+            ["我倾向直接面对冲突", "我倾向避免伤害他人感情"],
+            ["我认为规则应一体适用", "我认为规则需要结合具体人和情境"],
+            ["我能接受尖锐反馈", "我更偏好鼓励式的表达"],
+            ["我更享受竞争性的挑战", "我更享受合作性的团队氛围"],
+            ["我优先关注结果与效率", "我优先关注关系与团队氛围"],
+            ["压力下我可能变得更直接", "压力下我可能变得更迁就"],
+          ],
+          JP: [
+            ["我喜欢制定计划与时间表", "我喜欢保持弹性与随机应变"],
+            ["我倾向尽早做出决定", "我倾向保持选择的开放性"],
+            ["我更愿意做完当前任务再开始新的", "我更愿意跟随灵感在任务间切换"],
+            ["我喜欢清晰的规则与流程", "我不喜欢过多的条条框框"],
+            ["有序整洁让我安心", "适度混乱也能激发我的创造力"],
+            ["截止日期能有效推动我", "弹性时间能让我发挥更好"],
+            ["我爱用清单管理事项", "我更喜欢即兴探索与临场发挥"],
+            ["旅行时我更愿意按行程走", "旅行时我更愿意随性走走看看"],
+            ["我偏好及时收尾与闭环", "我偏好多收集信息再决定"],
+            ["我重视可预期性", "我在变化中也能如鱼得水"],
+            ["我倾向先定方案再优化", "我倾向先做原型边做边调"],
+          ],
+        };
+        (['EI', 'SN', 'TF', 'JP']).forEach((axis) => {
+          pairs[axis].forEach(([pos, neg]) => {
+            out.push({ id: id++, axis, dir: +1, text: pos });
+            out.push({ id: id++, axis, dir: -1, text: neg });
+          });
+        });
+        return out;
+      }
+
+      // 封装本地存储 hook
+      function useLocalStorage(key, initial) {
+        const [state, setState] = useState(() => {
+          try {
+            const v = localStorage.getItem(key);
+            return v ? JSON.parse(v) : initial;
+          } catch (e) {
+            return initial;
+          }
+        });
+        useEffect(() => {
+          try {
+            localStorage.setItem(key, JSON.stringify(state));
+          } catch (e) {
+            /* 忽略 */
+          }
+        }, [key, state]);
+        return [state, setState];
+      }
+
+      // 计算分数与百分比
+      function useScores(responses, questions) {
+        const scores = useMemo(() => {
+          const s = { EI: 0, SN: 0, TF: 0, JP: 0 };
+          for (const q of questions) {
+            const v = responses[q.id];
+            if (typeof v === 'number') {
+              s[q.axis] += v * q.dir;
+            }
+          }
+          return s;
+        }, [responses, questions]);
+        const maxByAxis = useMemo(() => {
+          const m = { EI: 0, SN: 0, TF: 0, JP: 0 };
+          for (const q of questions) m[q.axis] += 3;
+          return m;
+        }, [questions]);
+        const percents = useMemo(() => {
+          const p = { EI: { left: 50, right: 50 }, SN: { left: 50, right: 50 }, TF: { left: 50, right: 50 }, JP: { left: 50, right: 50 } };
+          Object.keys(scores).forEach((axis) => {
+            const max = maxByAxis[axis];
+            const raw = scores[axis];
+            const towardLeft = (raw + max) / (2 * max);
+            p[axis] = { left: Math.round(towardLeft * 100), right: Math.round((1 - towardLeft) * 100) };
+          });
+          return p;
+        }, [scores, maxByAxis]);
+        const type = useMemo(() => {
+          const letters = [];
+          ['EI', 'SN', 'TF', 'JP'].forEach((axis) => {
+            const { left, right } = AXIS_META[axis];
+            letters.push(scores[axis] >= 0 ? left : right);
+          });
+          return letters.join('');
+        }, [scores]);
+        return { scores, percents, type, maxByAxis };
+      }
+
+      // 主组件
+      function MBTIApp() {
+        const QUESTIONS = useMemo(() => buildQuestions88(), []);
+        const total = QUESTIONS.length;
+        const [responses, setResponses] = useLocalStorage('mbti88_responses', {});
+        const [current, setCurrent] = useState(0);
+        const answered = useMemo(() => Object.values(responses).filter((v) => typeof v === 'number').length, [responses]);
+        const progress = Math.round((answered / total) * 100);
+        const { scores, percents, type } = useScores(responses, QUESTIONS);
+        const done = answered === total;
+        const fileRef = useRef(null);
+
+        function exportJSON() {
+          const data = { responses, timestamp: new Date().toISOString(), type, scores, percents };
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `mbti_88_result_${type}_${Date.now()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }
+
+        function importJSON(e) {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const obj = JSON.parse(String(reader.result));
+              if (obj && obj.responses) setResponses(obj.responses);
+            } catch (err) {
+              alert('导入失败：文件格式不正确');
+            }
+          };
+          reader.readAsText(file);
+        }
+
+        function resetAll() {
+          if (confirm('确定要清空所有作答并重新开始吗？')) {
+            setResponses({});
+            setCurrent(0);
+            try { localStorage.removeItem('mbti88_responses'); } catch (err) {}
+          }
+        }
+
+        return (
+          React.createElement('div', null,
+            // Header
+            React.createElement('header', { className: 'sticky top-0 z-40 backdrop-blur bg-white/70 border-b border-slate-200' },
+              React.createElement('div', { className: 'mx-auto max-w-6xl px-4 py-4 flex items-center justify-between' },
+                React.createElement('h1', { className: 'text-2xl font-bold' }, 'MBTI 测试（88 题）'),
+                React.createElement('div', { className: 'flex items-center gap-2 text-sm' },
+                  React.createElement('span', { className: 'hidden md:inline text-slate-500' }, '隐私：结果仅存本地'),
+                  React.createElement('button', {
+                    className: 'px-3 py-1.5 rounded-xl bg-slate-900 text-white hover:opacity-90',
+                    onClick: () => window.print()
+                  }, '打印/保存 PDF')
+                )
+              ),
+              React.createElement('div', { className: 'h-2 w-full bg-slate-200' },
+                React.createElement('div', {
+                  className: 'h-2 bg-slate-900 transition-all',
+                  style: { width: `${progress}%` }
+                })
+              )
+            ),
+            // Main content
+            React.createElement('main', { className: 'mx-auto max-w-6xl px-4 py-8' },
+              React.createElement('div', { className: 'grid lg:grid-cols-3 gap-6' },
+                // Questions section
+                React.createElement('section', { className: 'lg:col-span-2 space-y-6' },
+                  // Current question card
+                  React.createElement(Card, null,
+                    React.createElement('div', { className: 'flex items-center justify-between mb-4' },
+                      React.createElement('h2', { className: 'text-xl font-semibold' }, `问题 ${current + 1} / ${total}`),
+                      React.createElement('div', { className: 'flex gap-2' },
+                        React.createElement('button', {
+                          className: 'px-3 py-1.5 rounded-lg border',
+                          onClick: () => setCurrent((i) => Math.max(0, i - 1)),
+                          disabled: current === 0
+                        }, '上一题'),
+                        React.createElement('button', {
+                          className: 'px-3 py-1.5 rounded-lg border',
+                          onClick: () => setCurrent((i) => Math.min(total - 1, i + 1)),
+                          disabled: current === total - 1
+                        }, '下一题')
+                      )
+                    ),
+                    React.createElement(QuestionItem, {
+                      key: QUESTIONS[current].id,
+                      q: QUESTIONS[current],
+                      value: responses[QUESTIONS[current].id],
+                      onChange: (v) => setResponses({ ...responses, [QUESTIONS[current].id]: v })
+                    }),
+                    React.createElement('div', { className: 'mt-6 flex flex-wrap items-center gap-3' },
+                      React.createElement('button', {
+                        className: 'px-3 py-1.5 rounded-lg border',
+                        onClick: () => setCurrent(0)
+                      }, '回到第 1 题'),
+                      React.createElement('button', {
+                        className: 'px-3 py-1.5 rounded-lg border',
+                        onClick: () => setCurrent(total - 1)
+                      }, '跳到最后一题'),
+                      React.createElement('button', {
+                        className: 'px-3 py-1.5 rounded-lg border',
+                        onClick: resetAll
+                      }, '重置'),
+                      React.createElement('button', {
+                        className: 'px-3 py-1.5 rounded-lg border',
+                        onClick: exportJSON
+                      }, '导出结果'),
+                      React.createElement('div', null,
+                        React.createElement('input', {
+                          ref: fileRef,
+                          type: 'file',
+                          accept: 'application/json',
+                          className: 'hidden',
+                          onChange: importJSON
+                        }),
+                        React.createElement('button', {
+                          className: 'px-3 py-1.5 rounded-lg border',
+                          onClick: () => fileRef.current && fileRef.current.click()
+                        }, '导入结果')
+                      )
+                    )
+                  ),
+                  // Bulk answer card
+                  React.createElement(Card, null,
+                    React.createElement('h3', { className: 'text-lg font-semibold mb-2' }, '批量作答（可选）'),
+                    React.createElement('p', { className: 'text-sm text-slate-500 mb-3' }, '你可在这里快速填写全部题目，上方仍可逐题查看与修改。'),
+                    React.createElement('div', { className: 'space-y-5' },
+                      QUESTIONS.map((q) => (
+                        React.createElement(QuestionItem, {
+                          key: q.id,
+                          q: q,
+                          value: responses[q.id],
+                          onChange: (v) => setResponses({ ...responses, [q.id]: v }),
+                          compact: true
+                        })
+                      ))
+                    )
+                  )
+                ),
+                // Sidebar for results
+                React.createElement('aside', { className: 'lg:col-span-1 space-y-6' },
+                  React.createElement(Card, null,
+                    React.createElement('h3', { className: 'text-lg font-semibold mb-3' }, '完成度'),
+                    React.createElement('p', { className: 'text-sm text-slate-600' }, `已答 ${answered} / ${total} 题`),
+                    React.createElement('div', { className: 'mt-3 h-2 w-full bg-slate-200 rounded-full overflow-hidden' },
+                      React.createElement('div', {
+                        className: 'h-2 bg-emerald-600',
+                        style: { width: `${progress}%` }
+                      })
+                    )
+                  ),
+                  React.createElement(Card, { className: 'print:break-inside-avoid' },
+                    React.createElement('h3', { className: 'text-lg font-semibold mb-4' }, '结果'),
+                    !done && (
+                      React.createElement('p', { className: 'text-sm text-slate-500 mb-2' }, `还差 ${total - answered} 题即可生成完整类型（也可先预览趋势）。`)
+                    ),
+                    React.createElement('div', { className: 'text-center mb-4' },
+                      React.createElement('div', { className: 'text-4xl font-extrabold tracking-widest' }, type),
+                      React.createElement('div', { className: 'text-xs text-slate-500 mt-1' }, '（暂定类型，作答越多越准确）')
+                    ),
+                    React.createElement('div', { className: 'space-y-4' },
+                      ['EI','SN','TF','JP'].map((axis) => (
+                        React.createElement(AxisBar, {
+                          key: axis,
+                          axis: axis,
+                          percentLeft: percents[axis].left
+                        })
+                      ))
+                    ),
+                    React.createElement('div', { className: 'mt-5 p-3 rounded-xl bg-slate-100 text-sm' },
+                      React.createElement('div', { className: 'font-semibold mb-1' }, '类型简介'),
+                      React.createElement('p', { className: 'leading-relaxed' }, TYPE_BLURBS[type] || '作答完成后将显示更匹配的类型简介。')
+                    ),
+                    React.createElement('div', { className: 'mt-4 text-xs text-slate-500 leading-relaxed' },
+                      React.createElement('p', null, '免责声明：本测试基于 MBTI 四维度模型的自评量表，用于自我反思与沟通参考，不等同于临床或职业资格评估。')
+                    )
+                  )
+                )
+              ),
+              React.createElement(Footer, null)
+            )
+          )
+        );
+      }
+
+      // 通用卡片组件
+      function Card(props) {
+        return React.createElement('div', { className: ['rounded-2xl bg-white p-5 shadow-sm border border-slate-200', props.className || ''].join(' ') }, props.children);
+      }
+
+      // 单个题目组件
+      function QuestionItem({ q, value, onChange, compact }) {
+        return (
+          React.createElement('div', { className: ['border rounded-xl p-4', compact ? '' : 'bg-slate-50'].join(' ') },
+            React.createElement('div', { className: 'flex items-center justify-between gap-3' },
+              React.createElement('div', { className: 'flex-1' },
+                React.createElement('div', { className: 'text-base md:text-lg font-medium mb-1' }, q.text),
+                React.createElement('div', { className: 'text-xs md:text-sm text-slate-500' }, `维度：${AXIS_META[q.axis].title}（同意越高→${q.dir > 0 ? AXIS_META[q.axis].left : AXIS_META[q.axis].right}）`)
+              ),
+              React.createElement('div', { className: 'shrink-0 text-xs rounded-full px-2 py-1 bg-slate-100 border' }, `#${q.id}`)
+            ),
+            React.createElement('div', { className: 'mt-3 grid grid-cols-2 md:grid-cols-7 gap-2' },
+              SCALE.map((s) => (
+                React.createElement('label', {
+                  key: s.value,
+                  className: [
+                    'cursor-pointer select-none rounded-lg border px-2 py-2 text-center text-xs md:text-sm',
+                    value === s.value ? 'border-slate-900 bg-slate-900 text-white' : 'bg-white hover:border-slate-400'
+                  ].join(' ')
+                },
+                  React.createElement('input', {
+                    type: 'radio',
+                    name: `q_${q.id}`,
+                    className: 'hidden',
+                    checked: value === s.value || false,
+                    onChange: () => onChange(s.value)
+                  }),
+                  React.createElement('div', { className: 'font-medium' }, s.label)
+                )
+              ))
+            )
+          )
+        );
+      }
+
+      // 维度条组件
+      function AxisBar({ axis, percentLeft }) {
+        const meta = AXIS_META[axis];
+        const percentRight = 100 - percentLeft;
+        return (
+          React.createElement('div', null,
+            React.createElement('div', { className: 'flex justify-between text-xs text-slate-500 mb-1' },
+              React.createElement('span', null, meta.title),
+              React.createElement('span', null, `${meta.left} / ${meta.right}`)
+            ),
+            React.createElement('div', { className: 'relative h-8 w-full rounded-full overflow-hidden border' },
+              React.createElement('div', {
+                className: 'absolute inset-y-0 left-0 bg-indigo-600',
+                style: { width: `${percentLeft}%` }
+              }),
+              React.createElement('div', {
+                className: 'absolute inset-y-0 right-0 bg-rose-500',
+                style: { width: `${percentRight}%` }
+              }),
+              React.createElement('div', { className: 'absolute inset-0 flex items-center justify-between px-3 text-white text-sm font-semibold drop-shadow' },
+                React.createElement('span', null, `${meta.left} ${percentLeft}%`),
+                React.createElement('span', null, `${meta.right} ${percentRight}%`)
+              )
+            )
+          )
+        );
+      }
+
+      // 页脚
+      function Footer() {
+        return (
+          React.createElement('div', { className: 'mt-12 mb-8 text-center text-xs text-slate-500' },
+            React.createElement('p', null, `© ${new Date().getFullYear()} MBTI 测试（个人自评版，88题）。结果仅供参考。`),
+            React.createElement('p', { className: 'mt-1' }, '提示：你可以将本页面代码直接部署到 GitHub Pages 或其他静态托管平台。')
+          )
+        );
+      }
+
+      // 渲染应用
+      ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(MBTIApp));
+    </script>
+  </body>
+</html>
